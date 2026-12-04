@@ -27,27 +27,67 @@ const DevLensAPI = {
 
         return await response.json();
     },
+	    // Generate a test plan using multiple requirement documents
+    async generateTestPlanWithDocuments(websiteUrl, instruction, files) {
 
-    // Create an execution request
-    async createExecution(websiteUrl, approvedSteps) {
+        const formData = new FormData();
 
-        const response = await fetch(`${API_BASE_URL}/executions`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                websiteUrl,
-                approvedSteps
-            })
+        formData.append("websiteUrl", websiteUrl);
+        formData.append("instruction", instruction);
+
+        Array.from(files).forEach(file => {
+            formData.append("files", file);
         });
 
+        const response = await fetch(
+            `${API_BASE_URL}/tests/plan-with-documents`,
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
         if (!response.ok) {
-            throw new Error(`Execution request failed (${response.status})`);
+            const error = await response.json().catch(() => null);
+
+            throw new Error(
+                error?.message ||
+                `Document-based test plan request failed (${response.status})`
+            );
         }
 
         return await response.json();
     },
+
+    // Create an execution request
+    // Create an execution request using approved test cases
+async createExecution(websiteUrl, approvedTestCases) {
+
+    const approvedSteps = approvedTestCases.map(
+        testCase => `${testCase.id} - ${testCase.name}`
+    );
+
+    const response = await fetch(`${API_BASE_URL}/executions`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            websiteUrl,
+            approvedSteps,
+            approvedTestCases
+        })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+
+        throw new Error(
+            error?.message || `Execution request failed (${response.status})`
+        );
+    }
+
+    return await response.json();},
 
     // Retrieve all executions
     async getAllExecutions() {
@@ -137,9 +177,13 @@ const DevLensAPI = {
     },
 
     // Get screenshot evidence URL
-    getBugScreenshotUrl(bugId) {
+getBugScreenshotUrl(bugId) {
+    return `${API_BASE_URL}/bugs/${encodeURIComponent(bugId)}/screenshot`;
+},
 
-        return `${API_BASE_URL}/bugs/${encodeURIComponent(bugId)}/screenshot`;
-    }
+// Get trace evidence URL
+getBugTraceUrl(bugId) {
+    return `${API_BASE_URL}/bugs/${encodeURIComponent(bugId)}/trace`;
+}
 
 };

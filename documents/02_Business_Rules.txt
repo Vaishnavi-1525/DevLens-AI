@@ -1,0 +1,11 @@
+ECOMMERCE APPLICATION - BUSINESS RULES
+
+BR-001: Password must contain at least 8 characters.
+BR-002: Password must contain at least one uppercase letter and one number.
+BR-003: Email must follow a valid email format.
+BR-004: Duplicate email registration is not allowed.
+BR-005: Product quantity must be at least 1.
+BR-006: Product quantity cannot exceed available stock.
+BR-007: Cart total is the sum of product price multiplied by quantity.
+BR-008: Checkout requires a logged-in user.
+BR-009: Empty cart checkout is not allowed.

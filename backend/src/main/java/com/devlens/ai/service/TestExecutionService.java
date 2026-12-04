@@ -1,7 +1,6 @@
-
 package com.devlens.ai.service;
 
-import com.devlens.ai.automation.PlaywrightService;
+import com.devlens.ai.automation.TestCasePlaywrightExecutor;
 import com.devlens.ai.automation.TestExecutionResult;
 import com.devlens.ai.automation.TestExecutionStatus;
 import com.devlens.ai.bug.BugReportService;
@@ -22,25 +21,47 @@ public class TestExecutionService {
     private final Map<String, TestExecutionResult> executions =
             new ConcurrentHashMap<>();
 
-    private final PlaywrightService playwrightService;
+    private final TestCasePlaywrightExecutor playwrightExecutor;
     private final BugReportService bugReportService;
 
     public TestExecutionService(
-            PlaywrightService playwrightService,
+            TestCasePlaywrightExecutor playwrightExecutor,
             BugReportService bugReportService) {
 
-        this.playwrightService = playwrightService;
+        this.playwrightExecutor = playwrightExecutor;
         this.bugReportService = bugReportService;
     }
 
     public TestExecutionResult createExecution(
             TestExecutionRequest request) {
 
+        // Block test cases that are not mapped to the target application
+        List<String> blockedTestCases = new ArrayList<>();
+
+        if (request.getApprovedTestCases() != null) {
+            for (var testCase : request.getApprovedTestCases()) {
+                if (testCase != null && !testCase.isExecutionReady()) {
+                    blockedTestCases.add(
+                            testCase.getId() + " - " + testCase.getName()
+                    );
+                }
+            }
+        }
+
+        if (!blockedTestCases.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Execution blocked. Map these test cases to the target "
+                    + "application before execution: "
+                    + String.join(", ", blockedTestCases)
+            );
+        }
+
         TestExecutionResult result = new TestExecutionResult();
 
         result.setExecutionId(UUID.randomUUID().toString());
         result.setWebsiteUrl(request.getWebsiteUrl());
         result.setApprovedSteps(request.getApprovedSteps());
+        result.setApprovedTestCases(request.getApprovedTestCases());
         result.setStatus(TestExecutionStatus.RUNNING);
         result.setStartedAt(LocalDateTime.now());
 
@@ -48,8 +69,9 @@ public class TestExecutionService {
 
         try {
             Map<String, Object> browserResult =
-                    playwrightService.executeWebsiteChecks(
-                            request.getWebsiteUrl()
+                    playwrightExecutor.executeTestCases(
+                            request.getWebsiteUrl(),
+                            request.getApprovedTestCases()
                     );
 
             int total = (int) browserResult.get("totalTests");
@@ -66,7 +88,6 @@ public class TestExecutionService {
 
             result.setChecks(checks);
 
-            // Automatically create bug reports for failed checks
             if (checks != null && !checks.isEmpty()) {
                 bugReportService.createReports(
                         result.getExecutionId(),
@@ -82,22 +103,21 @@ public class TestExecutionService {
             );
 
             result.setSummary(
-                    "Browser execution completed. "
-                    + passed + " checks passed, "
-                    + failed + " checks failed."
+                    "Test case execution completed. "
+                            + passed + " test cases passed, "
+                            + failed + " test cases failed."
             );
 
         } catch (Exception exception) {
-
             result.setStatus(TestExecutionStatus.FAILED);
             result.setFailedTests(1);
             result.setSummary(
-                    "Browser execution failed: " + exception.getMessage()
+                    "Test case execution failed: "
+                            + exception.getMessage()
             );
         }
 
         result.setCompletedAt(LocalDateTime.now());
-
         return result;
     }
 

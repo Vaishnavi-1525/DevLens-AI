@@ -68,6 +68,9 @@
         </header>
 
         <div class="page-container">
+		
+
+	
 
             <!-- Dashboard Page -->
             <section class="page-section" id="dashboard-page">
@@ -148,42 +151,76 @@
                     <h4>Create AI Test Plan</h4>
                     <p>Describe what you want to test. DevLens AI will generate a structured test plan.</p>
 
-                    <form id="test-plan-form">
+                    
+<form id="test-plan-form">
 
-                        <div class="mb-3">
-                            <label for="website-url" class="form-label">
-                                Website URL
-                            </label>
+    <!-- Website URL -->
+    <div class="mb-3">
+        <label for="website-url" class="form-label">
+            Website URL
+        </label>
 
-                            <input type="url" class="form-control"
-                                   id="website-url"
-                                   placeholder="https://example.com"
-                                   required>
-                        </div>
+        <input type="url"
+               class="form-control"
+               id="website-url"
+               placeholder="https://example.com"
+               required>
+    </div>
 
-                        <div class="mb-3">
-                            <label for="test-instruction" class="form-label">
-                                Testing Instructions
-                            </label>
+    <!-- Testing Instructions -->
+    <div class="mb-3">
+        <label for="test-instruction" class="form-label">
+            Testing Instructions
+        </label>
 
-                            <textarea class="form-control"
-                                      id="test-instruction"
-                                      rows="5"
-                                      maxlength="2000"
-                                      placeholder="Example: Open the login page, submit an empty form and verify validation messages."
-                                      required></textarea>
+        <textarea class="form-control"
+                  id="test-instruction"
+                  rows="5"
+                  maxlength="2000"
+                  placeholder="Example: Open the login page, submit an empty form and verify validation messages."
+                  required></textarea>
 
-                            <small class="text-muted">
-                                Maximum 2000 characters.
-                            </small>
-                        </div>
+        <small class="text-muted">
+            Maximum 2000 characters.
+        </small>
+    </div>
 
-                        <button type="submit" class="btn btn-primary"
-                                id="generate-plan-btn">
-                            Generate Test Plan
-                        </button>
+    <!-- Requirement Documents -->
+    <div class="mb-3">
+        <label for="requirement-files" class="form-label">
+            Requirement Documents (Optional)
+        </label>
 
-                    </form>
+        <div class="document-upload-area">
+            <input type="file"
+                   id="requirement-files"
+                   class="form-control"
+                   multiple
+                   accept=".pdf,.docx,.txt,.csv,.xlsx">
+
+            <small class="text-muted d-block mt-2">
+                Upload multiple requirement documents: PDF, DOCX, TXT, CSV or XLSX.
+            </small>
+
+            <small class="text-muted d-block">
+                Maximum 5 files, 10 MB per file.
+            </small>
+        </div>
+
+        <div id="selected-files-list"
+             class="selected-files-list mt-3">
+        </div>
+    </div>
+
+    <!-- Generate Button -->
+    <button type="submit"
+            class="btn btn-primary"
+            id="generate-plan-btn">
+        Generate Test Plan
+    </button>
+
+</form>
+
                 </div>
 
                 <div class="content-card mt-4 d-none" id="test-plan-result">
@@ -591,8 +628,39 @@
     </div>
 
 </div>
+<!-- Requirement Document Preview Modal -->
+<div id="document-preview-modal" class="document-preview-modal d-none">
+
+    <div class="document-preview-dialog">
+
+        <div class="document-preview-header">
+            <div>
+                <h5 id="preview-file-name">Document Preview</h5>
+                <small id="preview-file-info" class="text-muted"></small>
+            </div>
+
+            <button type="button"
+                    id="close-document-preview"
+                    class="preview-close-btn">
+                ×
+            </button>
+        </div>
+
+        <div id="document-preview-content"
+             class="document-preview-content">
+        </div>
+
+    </div>
+</div>
+
 
 <script src="js/api.js"></script>
+
+<!-- Document preview libraries -->
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+
 <script src="js/app.js"></script>
 
 </body>

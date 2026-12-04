@@ -1,0 +1,12 @@
+ECOMMERCE APPLICATION - FUNCTIONAL REQUIREMENTS
+
+FR-001: Users must be able to register using name, email and password.
+FR-002: Email address must be unique.
+FR-003: Users must be able to log in using registered email and password.
+FR-004: Invalid login credentials must display an error message.
+FR-005: Users must be able to view the product catalogue.
+FR-006: Each product must display its name, price and image.
+FR-007: Users must be able to add products to their shopping cart.
+FR-008: Users must be able to remove products from the cart.
+FR-009: Cart total must update when products are added or removed.
+FR-010: Only logged-in users can complete checkout.

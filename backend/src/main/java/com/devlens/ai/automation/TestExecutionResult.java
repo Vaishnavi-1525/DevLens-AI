@@ -4,6 +4,7 @@ package com.devlens.ai.automation;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import com.devlens.ai.dto.TestCase;
 
 public class TestExecutionResult {
 
@@ -17,6 +18,7 @@ public class TestExecutionResult {
     private LocalDateTime completedAt;
     private String summary;
     private List<String> approvedSteps;
+private List<TestCase> approvedTestCases;
     private List<Map<String, String>> checks;
 
     public TestExecutionResult() {
@@ -109,4 +111,11 @@ public class TestExecutionResult {
     public void setChecks(List<Map<String, String>> checks) {
         this.checks = checks;
     }
+public List<TestCase> getApprovedTestCases() {
+    return approvedTestCases;
+}
+
+public void setApprovedTestCases(List<TestCase> approvedTestCases) {
+    this.approvedTestCases = approvedTestCases;
+}
 }

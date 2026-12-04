@@ -1,3 +1,4 @@
+
 package com.devlens.ai.dto;
 
 import jakarta.validation.constraints.NotBlank;
@@ -11,9 +12,12 @@ public class TestExecutionRequest {
     @NotBlank(message = "Website URL is required")
     private String websiteUrl;
 
-    @NotEmpty(message = "At least one approved test step is required")
-    @Size(max = 20, message = "Maximum 20 test steps are allowed")
-    private List<@NotBlank String> approvedSteps;
+    @NotEmpty(message = "At least one approved test case is required")
+    @Size(max = 20, message = "Maximum 20 test cases are allowed")
+    private List<TestCase> approvedTestCases;
+
+    // Retained for displaying approved test case names
+    private List<String> approvedSteps;
 
     public TestExecutionRequest() {
     }
@@ -24,6 +28,14 @@ public class TestExecutionRequest {
 
     public void setWebsiteUrl(String websiteUrl) {
         this.websiteUrl = websiteUrl;
+    }
+
+    public List<TestCase> getApprovedTestCases() {
+        return approvedTestCases;
+    }
+
+    public void setApprovedTestCases(List<TestCase> approvedTestCases) {
+        this.approvedTestCases = approvedTestCases;
     }
 
     public List<String> getApprovedSteps() {

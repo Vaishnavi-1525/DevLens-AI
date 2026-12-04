@@ -60,6 +60,21 @@
             <artifactId>playwright</artifactId>
             <version>1.56.0</version>
         </dependency>
+
+	        <!-- Apache Tika Core -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>3.3.3</version>
+        </dependency>
+
+        <!-- Apache Tika: Document Text Extraction -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>3.3.3</version>
+        </dependency>
+
 	</dependencies>
 
 	<build>

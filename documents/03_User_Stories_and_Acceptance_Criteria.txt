@@ -1,0 +1,22 @@
+ECOMMERCE APPLICATION - USER STORIES
+
+US-001: As a new user, I want to register so that I can access the shopping platform.
+Acceptance Criteria:
+- Valid registration creates an account.
+- Invalid email is rejected.
+- Duplicate email is rejected.
+
+US-002: As a registered user, I want to log in so that I can access my account.
+Acceptance Criteria:
+- Correct credentials allow login.
+- Incorrect credentials display an error.
+
+US-003: As a customer, I want to add products to my cart.
+Acceptance Criteria:
+- Selected product appears in cart.
+- Cart quantity and total are updated.
+
+US-004: As a customer, I want to checkout.
+Acceptance Criteria:
+- Logged-in users can proceed with a non-empty cart.
+- Empty cart checkout is blocked.

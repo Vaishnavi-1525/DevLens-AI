@@ -18,6 +18,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const navigateButtons = document.querySelectorAll("[data-navigate]");
 
     const testPlanForm = document.getElementById("test-plan-form");
+// Requirement document upload elements
+const requirementFilesInput = document.getElementById("requirement-files");
+const selectedFilesList = document.getElementById("selected-files-list");
     const generatePlanBtn = document.getElementById("generate-plan-btn");
     const testPlanResult = document.getElementById("test-plan-result");
     const testPlanSteps = document.getElementById("test-plan-steps");
@@ -46,6 +49,342 @@ let approvedSteps = [];
 let executions = [];
 let bugReports = [];
 let selectedBugId = null;
+let selectedRequirementFiles = [];
+
+// ==========================================
+// REQUIREMENT DOCUMENT UPLOAD
+// ==========================================
+
+function renderSelectedFiles() {
+
+    if (!selectedFilesList) return;
+
+    selectedFilesList.replaceChildren();
+
+    selectedRequirementFiles.forEach((file, index) => {
+
+        const item = document.createElement("div");
+        item.className = "selected-file-item";
+
+        const info = document.createElement("div");
+        info.className = "selected-file-info";
+
+        const fileName = document.createElement("strong");
+        fileName.textContent = file.name;
+
+        const fileSize = document.createElement("small");
+        fileSize.textContent =
+            `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+        fileSize.className = "d-block text-muted";
+
+        info.append(fileName, fileSize);
+
+        const actions = document.createElement("div");
+        actions.className = "selected-file-actions";
+
+        const viewButton = document.createElement("button");
+        viewButton.type = "button";
+        viewButton.className = "preview-file-btn";
+        viewButton.textContent = "View";
+
+        viewButton.addEventListener("click", () => {
+            previewRequirementFile(file);
+        });
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "remove-file-btn";
+        removeButton.textContent = "×";
+        removeButton.title = "Remove file";
+
+        removeButton.addEventListener("click", () => {
+
+            selectedRequirementFiles.splice(index, 1);
+
+            syncRequirementFileInput();
+            renderSelectedFiles();
+        });
+
+        actions.append(viewButton, removeButton);
+        item.append(info, actions);
+
+        selectedFilesList.appendChild(item);
+    });
+}
+
+// ==========================================
+// DOCUMENT PREVIEW
+// ==========================================
+
+let previewObjectUrl = null;
+
+const previewModal =
+    document.getElementById("document-preview-modal");
+
+const previewContent =
+    document.getElementById("document-preview-content");
+
+const previewFileName =
+    document.getElementById("preview-file-name");
+
+const previewFileInfo =
+    document.getElementById("preview-file-info");
+
+
+async function previewRequirementFile(file) {
+
+    if (!previewModal || !previewContent) return;
+
+    previewContent.replaceChildren();
+
+    if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+    }
+
+    previewFileName.textContent = file.name;
+
+    previewFileInfo.textContent =
+        `${file.type || "Document"} | ${(file.size / 1024).toFixed(2)} KB`;
+
+    previewModal.classList.remove("d-none");
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    try {
+
+        // PDF preview
+        if (extension === "pdf") {
+
+            previewObjectUrl = URL.createObjectURL(file);
+
+            const iframe = document.createElement("iframe");
+            iframe.src = previewObjectUrl;
+            iframe.title = file.name;
+
+            previewContent.appendChild(iframe);
+            return;
+        }
+
+        // TXT and CSV preview
+        if (["txt", "csv"].includes(extension)) {
+
+            const text = await file.text();
+
+            const pre = document.createElement("pre");
+            pre.className = "preview-text";
+            pre.textContent = text;
+
+            previewContent.appendChild(pre);
+            return;
+        }
+
+        // DOCX preview
+        if (extension === "docx") {
+
+            if (!window.mammoth || !window.DOMPurify) {
+                throw new Error("DOCX preview libraries could not be loaded.");
+            }
+
+            const buffer = await file.arrayBuffer();
+
+            const result = await mammoth.convertToHtml({
+                arrayBuffer: buffer
+            });
+
+            const safeHtml = DOMPurify.sanitize(result.value);
+
+            const documentContent = document.createElement("div");
+            documentContent.innerHTML = safeHtml;
+
+            previewContent.appendChild(documentContent);
+            return;
+        }
+
+        // XLSX preview
+        if (extension === "xlsx") {
+
+            if (!window.XLSX) {
+                throw new Error("Excel preview library could not be loaded.");
+            }
+
+            const buffer = await file.arrayBuffer();
+
+            const workbook = XLSX.read(buffer, {
+                type: "array"
+            });
+
+            const sheetName = workbook.SheetNames[0];
+
+            if (!sheetName) {
+                throw new Error("No worksheet found.");
+            }
+
+            const worksheet = workbook.Sheets[sheetName];
+
+            const rows = XLSX.utils.sheet_to_json(
+                worksheet,
+                {
+                    header: 1,
+                    defval: ""
+                }
+            );
+
+            const table = document.createElement("table");
+            table.className = "preview-document-table";
+
+            rows.forEach((row, rowIndex) => {
+
+                const tr = document.createElement("tr");
+
+                row.forEach(cell => {
+
+                    const td = document.createElement(
+                        rowIndex === 0 ? "th" : "td"
+                    );
+
+                    td.textContent = String(cell ?? "");
+                    tr.appendChild(td);
+                });
+
+                table.appendChild(tr);
+            });
+
+            previewContent.appendChild(table);
+            return;
+        }
+
+        throw new Error("This file format is not supported for preview.");
+
+    } catch (error) {
+
+        console.error("Document preview error:", error);
+
+        const message = document.createElement("p");
+        message.className = "text-danger";
+        message.textContent =
+            error.message || "Unable to preview this document.";
+
+        previewContent.replaceChildren(message);
+    }
+}
+
+
+// Close preview
+function closeDocumentPreview() {
+
+    previewModal?.classList.add("d-none");
+
+    if (previewContent) {
+        previewContent.replaceChildren();
+    }
+
+    if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+    }
+}
+
+document.getElementById("close-document-preview")
+    ?.addEventListener("click", closeDocumentPreview);
+
+previewModal?.addEventListener("click", event => {
+
+    if (event.target === previewModal) {
+        closeDocumentPreview();
+    }
+});
+
+document.addEventListener("keydown", event => {
+
+    if (event.key === "Escape" &&
+        previewModal &&
+        !previewModal.classList.contains("d-none")) {
+
+        closeDocumentPreview();
+    }
+});
+
+function syncRequirementFileInput() {
+
+    if (!requirementFilesInput) return;
+
+    const dataTransfer = new DataTransfer();
+
+    selectedRequirementFiles.forEach(file => {
+        dataTransfer.items.add(file);
+    });
+
+    requirementFilesInput.files = dataTransfer.files;
+}
+
+
+if (requirementFilesInput) {
+
+    requirementFilesInput.addEventListener("change", event => {
+
+        const newFiles = Array.from(event.target.files);
+        let rejectedCount = 0;
+
+        newFiles.forEach(file => {
+
+            const extension = file.name
+                .split(".")
+                .pop()
+                .toLowerCase();
+
+            if (!ALLOWED_EXTENSIONS.includes(extension)) {
+                rejectedCount++;
+                return;
+            }
+
+            if (file.size > MAX_FILE_SIZE) {
+                rejectedCount++;
+                return;
+            }
+
+            const alreadySelected = selectedRequirementFiles.some(
+                existingFile =>
+                    existingFile.name === file.name &&
+                    existingFile.size === file.size &&
+                    existingFile.lastModified === file.lastModified
+            );
+
+            if (alreadySelected) {
+                return;
+            }
+
+            if (selectedRequirementFiles.length >= MAX_FILES) {
+                rejectedCount++;
+                return;
+            }
+
+            selectedRequirementFiles.push(file);
+        });
+
+        syncRequirementFileInput();
+        renderSelectedFiles();
+
+        if (rejectedCount > 0) {
+            showMessage(
+                `${rejectedCount} file(s) rejected. Allowed: PDF, DOCX, TXT, CSV, XLSX. Maximum 5 files, 10 MB each.`,
+                "warning"
+            );
+        }
+    });
+}
+
+const MAX_FILES = 5;
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
+const ALLOWED_EXTENSIONS = [
+    "pdf",
+    "docx",
+    "txt",
+    "csv",
+    "xlsx"
+];
 
     // ==========================================
     // 3. HELPER FUNCTIONS
@@ -171,153 +510,331 @@ if (pageName === "bugs") {
         ?.addEventListener("click", () => {
             navigateTo("new-test");
         });
-
+// ==========================================
+    // 6. RENDER GENERATED TEST CASES
     // ==========================================
-    // 5. GENERATE TEST PLAN
-    // ==========================================
 
-    testPlanForm.addEventListener("submit", async event => {
+    
+testPlanForm.addEventListener("submit", async event => {
 
-        event.preventDefault();
+    event.preventDefault();
 
-        const websiteUrl = document.getElementById("website-url").value.trim();
-        const instruction = document.getElementById("test-instruction").value.trim();
+    const websiteUrl = document.getElementById("website-url").value.trim();
+    const instruction = document.getElementById("test-instruction").value.trim();
 
-        if (!websiteUrl || !instruction) {
-            showMessage("Please enter website URL and testing instructions.", "warning");
-            return;
-        }
+    if (!websiteUrl || !instruction) {
+        showMessage("Please enter website URL and testing instructions.", "warning");
+        return;
+    }
 
-        generatePlanBtn.disabled = true;
-        generatePlanBtn.textContent = "Generating...";
+    generatePlanBtn.disabled = true;
+    generatePlanBtn.textContent = "Generating...";
 
-        testPlanResult.classList.add("d-none");
-        currentTestPlan = null;
-        approvedSteps = [];
+    testPlanResult.classList.add("d-none");
+    currentTestPlan = null;
+    approvedSteps = [];
 
-        try {
+    try {
 
-            const response = await DevLensAPI.generateTestPlan(
+        let response;
+
+        if (selectedRequirementFiles.length > 0) {
+
+            response = await DevLensAPI.generateTestPlanWithDocuments(
+                websiteUrl,
+                instruction,
+                selectedRequirementFiles
+            );
+
+        } else {
+
+            response = await DevLensAPI.generateTestPlan(
                 websiteUrl,
                 instruction
             );
-
-            const plan = getResponseData(response);
-
-            if (!plan || !Array.isArray(plan.testSteps)) {
-                throw new Error("Invalid test plan response from backend.");
-            }
-
-            currentTestPlan = plan;
-
-            renderTestPlan(plan);
-
-            testPlanResult.classList.remove("d-none");
-
-            approvePlanBtn.disabled = true;
-            executePlanBtn.disabled = true;
-
-            showMessage("Test plan generated successfully. Review the steps.", "success");
-
-        } catch (error) {
-
-            console.error("Test plan error:", error);
-
-            showMessage(
-                error.message || "Unable to generate test plan.",
-                "danger"
-            );
-
-        } finally {
-
-            generatePlanBtn.disabled = false;
-            generatePlanBtn.textContent = "Generate Test Plan";
         }
-    });
+
+        const plan = getResponseData(response);
+
+        if (!plan || !Array.isArray(plan.testCases) || plan.testCases.length === 0) {
+            throw new Error("Invalid test plan response from backend.");
+        }
+
+        currentTestPlan = plan;
+
+        renderTestPlan(plan);
+
+        testPlanResult.classList.remove("d-none");
+
+        approvePlanBtn.disabled = true;
+        executePlanBtn.disabled = true;
+
+        showMessage(
+            selectedRequirementFiles.length > 0
+                ? `${plan.testCases.length} test cases generated from ${selectedRequirementFiles.length} documents. Review the results.`
+                : "Test cases generated successfully. Review the test cases.",
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error("Test plan error:", error);
+
+        showMessage(
+            error.message || "Unable to generate test plan.",
+            "danger"
+        );
+
+    } finally {
+
+        generatePlanBtn.disabled = false;
+        generatePlanBtn.textContent = "Generate Test Plan";
+    }
+});
 
     // ==========================================
-    // 6. RENDER GENERATED TEST PLAN
+    // 6A. RENDER GENERATED TEST PLAN
     // ==========================================
 
     function renderTestPlan(plan) {
 
+        if (!testPlanSteps) {
+            throw new Error("Test plan container not found.");
+        }
+
         testPlanSteps.replaceChildren();
 
         approvedSteps = [];
-
-        plan.testSteps.forEach((step, index) => {
-
-            const wrapper = document.createElement("div");
-            wrapper.className = "form-check mb-3";
-
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.className = "form-check-input";
-            checkbox.id = `test-step-${index}`;
-            checkbox.value = step;
-
-            const label = document.createElement("label");
-            label.className = "form-check-label";
-            label.htmlFor = checkbox.id;
-            label.textContent = step;
-
-            checkbox.addEventListener("change", updateApprovalState);
-
-            wrapper.appendChild(checkbox);
-            wrapper.appendChild(label);
-
-            testPlanSteps.appendChild(wrapper);
-        });
 
         const status = testPlanResult.querySelector(".plan-status");
 
         if (status) {
             status.textContent = "DRAFT";
         }
-    }
 
+        if (!Array.isArray(plan.testCases) || plan.testCases.length === 0) {
+            testPlanSteps.textContent = "No test cases were generated.";
+            return;
+        }
+
+        plan.testCases.forEach(testCase => {
+
+            const card = document.createElement("div");
+            card.className = "border rounded p-3 mb-3";
+
+            const header = document.createElement("div");
+            header.className = "d-flex justify-content-between align-items-start flex-wrap gap-2";
+
+            const heading = document.createElement("div");
+            heading.className = "form-check";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.className = "form-check-input";
+            checkbox.value = `${testCase.id} - ${testCase.name}`;
+            checkbox.id = `test-case-${testCase.id}`;
+
+            checkbox.addEventListener("change", updateApprovalState);
+
+            const label = document.createElement("label");
+            label.className = "form-check-label fw-bold";
+            label.htmlFor = checkbox.id;
+            label.textContent = `${testCase.id} - ${testCase.name}`;
+
+            heading.append(checkbox, label);
+
+            const mappingStatus = document.createElement("span");
+            const executionReady = testCase.executionReady !== false;
+
+            mappingStatus.className = executionReady
+                ? "badge bg-success"
+                : "badge bg-warning text-dark";
+
+            mappingStatus.textContent = testCase.mappingStatus ||
+                (executionReady ? "READY" : "NEEDS_APPLICATION_MAPPING");
+
+            header.append(heading, mappingStatus);
+            card.appendChild(header);
+
+            if (testCase.description) {
+                const description = document.createElement("p");
+                description.className = "mt-2 mb-2";
+                description.textContent = testCase.description;
+                card.appendChild(description);
+            }
+
+            if (testCase.expectedResult) {
+                const expected = document.createElement("p");
+                expected.className = "mb-2";
+                expected.textContent = `Expected Result: ${testCase.expectedResult}`;
+                card.appendChild(expected);
+            }
+
+            const requirementIds = Array.isArray(testCase.requirementIds)
+                ? testCase.requirementIds
+                : [];
+
+            const requirements = document.createElement("p");
+            requirements.className = "small text-muted mb-2";
+            requirements.textContent = requirementIds.length > 0
+                ? `Mapped Requirements: ${requirementIds.join(", ")}`
+                : "Mapped Requirements: None";
+            card.appendChild(requirements);
+
+            const actions = Array.isArray(testCase.actions)
+                ? testCase.actions
+                : [];
+
+            const actionInfo = document.createElement("p");
+            actionInfo.className = "small mb-0";
+
+            if (actions.length > 0) {
+
+                actionInfo.textContent = `Automation Actions: ${actions.length}`;
+                card.appendChild(actionInfo);
+
+                const actionList = document.createElement("ul");
+                actionList.className = "small mt-2";
+
+                actions.forEach(action => {
+                    const item = document.createElement("li");
+
+                    item.textContent = [
+                        action.type,
+                        action.selector,
+                        action.value,
+                        action.expectedText
+                    ].filter(Boolean).join(" | ");
+
+                    actionList.appendChild(item);
+                });
+
+                card.appendChild(actionList);
+
+            } else {
+
+                actionInfo.textContent =
+                    "Automation Actions: Not mapped yet. Target application mapping is required.";
+
+                card.appendChild(actionInfo);
+            }
+
+            testPlanSteps.appendChild(card);
+        });
+
+        updateApprovalState();
+    }
     // ==========================================
     // 7. APPROVE TEST PLAN
     // ==========================================
 
-    function updateApprovalState() {
+    // ==========================================
+// 7. APPROVE TEST PLAN
+// ==========================================
 
-        const checkboxes = testPlanSteps.querySelectorAll(
-            'input[type="checkbox"]:checked'
-        );
+function updateApprovalState() {
 
-        approvedSteps = Array.from(checkboxes).map(
-            checkbox => checkbox.value
-        );
+    const checkboxes = testPlanSteps.querySelectorAll(
+        'input[type="checkbox"]:checked'
+    );
 
-        approvePlanBtn.disabled = approvedSteps.length === 0;
+    approvedSteps = Array.from(checkboxes).map(
+        checkbox => checkbox.value
+    );
 
-        if (approvedSteps.length === 0) {
-            executePlanBtn.disabled = true;
-        }
+    const selectedTestCases = currentTestPlan
+        ? currentTestPlan.testCases.filter(testCase =>
+            approvedSteps.includes(
+                `${testCase.id} - ${testCase.name}`
+            )
+        )
+        : [];
+
+    // Any selection change resets the approval status.
+    const status = testPlanResult.querySelector(".plan-status");
+
+    if (status) {
+        status.textContent = "DRAFT";
     }
 
-    approvePlanBtn.addEventListener("click", () => {
+    // Allow review and approval attempt when cases are selected.
+    approvePlanBtn.disabled = selectedTestCases.length === 0;
 
-        if (approvedSteps.length === 0) {
-            showMessage("Select at least one test step.", "warning");
-            return;
-        }
+    // Execution is never enabled merely by selecting cases.
+    executePlanBtn.disabled = true;
+
+    const blockedTestCases = selectedTestCases.filter(testCase =>
+        testCase.executionReady !== true ||
+        !Array.isArray(testCase.actions) ||
+        testCase.actions.length === 0
+    );
+
+    if (blockedTestCases.length > 0) {
+        console.warn(
+            "These test cases require application mapping:",
+            blockedTestCases.map(testCase => testCase.id)
+        );
+    }
+}
+
+approvePlanBtn.addEventListener("click", () => {
+
+    if (!currentTestPlan || approvedSteps.length === 0) {
+        showMessage(
+            "Select at least one test case.",
+            "warning"
+        );
+        return;
+    }
+
+    const selectedTestCases = currentTestPlan.testCases.filter(
+        testCase => approvedSteps.includes(
+            `${testCase.id} - ${testCase.name}`
+        )
+    );
+
+    const blockedTestCases = selectedTestCases.filter(testCase =>
+        testCase.executionReady !== true ||
+        !Array.isArray(testCase.actions) ||
+        testCase.actions.length === 0
+    );
+
+    if (blockedTestCases.length > 0) {
+
+        executePlanBtn.disabled = true;
 
         const status = testPlanResult.querySelector(".plan-status");
 
         if (status) {
-            status.textContent = "APPROVED";
+            status.textContent = "DRAFT";
         }
 
-        approvePlanBtn.disabled = true;
-        executePlanBtn.disabled = false;
-
         showMessage(
-            `${approvedSteps.length} test steps approved successfully.`,
-            "success"
+            `${blockedTestCases.length} selected test case(s) require application mapping before approval.`,
+            "warning"
         );
-    });
+
+        return;
+    }
+
+    const status = testPlanResult.querySelector(".plan-status");
+
+    if (status) {
+        status.textContent = "APPROVED";
+    }
+
+    approvePlanBtn.disabled = true;
+    executePlanBtn.disabled = false;
+
+    showMessage(
+        `${selectedTestCases.length} test cases approved successfully.`,
+        "success"
+    );
+});
+    // ==========================================
+    // 8. CREATE TEST EXECUTION
+    // ==========================================
+
 
     // ==========================================
     // 8. CREATE TEST EXECUTION
@@ -326,7 +843,36 @@ if (pageName === "bugs") {
     executePlanBtn.addEventListener("click", async () => {
 
         if (!currentTestPlan || approvedSteps.length === 0) {
-            showMessage("Please generate and approve a test plan first.", "warning");
+            showMessage(
+                "Please generate and approve a test plan first.",
+                "warning"
+            );
+            return;
+        }
+
+        const approvedTestCases = currentTestPlan.testCases.filter(
+            testCase => approvedSteps.includes(
+                `${testCase.id} - ${testCase.name}`
+            )
+        );
+
+        if (approvedTestCases.length === 0) {
+            showMessage("No approved test cases found.", "warning");
+            return;
+        }
+
+        const blockedTestCases = approvedTestCases.filter(testCase =>
+            testCase.executionReady !== true ||
+            !Array.isArray(testCase.actions) ||
+            testCase.actions.length === 0
+        );
+
+        if (blockedTestCases.length > 0) {
+            executePlanBtn.disabled = true;
+            showMessage(
+                "Execution blocked. Map all selected test cases to the target application first.",
+                "warning"
+            );
             return;
         }
 
@@ -337,7 +883,7 @@ if (pageName === "bugs") {
 
             const response = await DevLensAPI.createExecution(
                 currentTestPlan.websiteUrl,
-                approvedSteps
+                approvedTestCases
             );
 
             const execution = getResponseData(response);
@@ -352,9 +898,7 @@ if (pageName === "bugs") {
             );
 
             await loadExecutions();
-
             navigateTo("executions");
-
             showExecutionDetails(execution);
 
         } catch (error) {
@@ -368,7 +912,13 @@ if (pageName === "bugs") {
 
         } finally {
 
-            executePlanBtn.disabled = false;
+            const stillExecutable = approvedTestCases.every(testCase =>
+                testCase.executionReady === true &&
+                Array.isArray(testCase.actions) &&
+                testCase.actions.length > 0
+            );
+
+            executePlanBtn.disabled = !stillExecutable;
             executePlanBtn.textContent = "Execute Tests";
         }
     });
@@ -553,110 +1103,202 @@ if (pageName === "bugs") {
     // 13. SHOW EXECUTION DETAILS
     // ==========================================
 
-    function showExecutionDetails(execution) {
+    
+async function showExecutionDetails(execution) {
 
-        if (!execution) {
-            return;
-        }
+    if (!execution) {
+        return;
+    }
 
-        executionDetails.classList.remove("d-none");
+    executionDetails.classList.remove("d-none");
 
-        detailStatus.replaceChildren();
-        detailStatus.appendChild(
-            createStatusBadge(execution.status)
-        );
+    detailStatus.replaceChildren();
+    detailStatus.appendChild(
+        createStatusBadge(execution.status)
+    );
 
-        detailWebsite.textContent = execution.websiteUrl || "N/A";
-        detailId.textContent = execution.executionId || "N/A";
-        detailSummary.textContent = execution.summary || "No summary available.";
-        detailStarted.textContent = formatDate(execution.startedAt);
-        detailCompleted.textContent = formatDate(execution.completedAt);
+    detailWebsite.textContent = execution.websiteUrl || "N/A";
+    detailId.textContent = execution.executionId || "N/A";
+    detailSummary.textContent = execution.summary || "No summary available.";
+    detailStarted.textContent = formatDate(execution.startedAt);
+    detailCompleted.textContent = formatDate(execution.completedAt);
 
-        // Display actual approved test steps returned by backend.
-        detailSteps.replaceChildren();
+    // Display approved test cases.
+    detailSteps.replaceChildren();
 
-        const steps = Array.isArray(execution.approvedSteps)
-            ? execution.approvedSteps
-            : [];
+    const steps = Array.isArray(execution.approvedSteps)
+        ? execution.approvedSteps
+        : [];
 
-        if (steps.length === 0) {
-
-            const emptyItem = document.createElement("li");
-            emptyItem.className = "text-muted";
-            emptyItem.textContent = "No approved test steps available.";
-
-            detailSteps.appendChild(emptyItem);
-
-        } else {
-
-            steps.forEach((step, index) => {
-
-                const listItem = document.createElement("li");
-                listItem.className = "mb-2";
-                listItem.textContent = step;
-
-                detailSteps.appendChild(listItem);
-            });
-        }
-
-        // Display individual Playwright check results.
-        const checksContainer = document.getElementById("detail-checks");
-
-        if (checksContainer) {
-            checksContainer.replaceChildren();
-
-            const checks = Array.isArray(execution.checks)
-                ? execution.checks
-                : [];
-
-            if (checks.length === 0) {
-                checksContainer.textContent =
-                    "No check results available.";
-            } else {
-                checks.forEach(check => {
-                    const checkCard = document.createElement("div");
-                    checkCard.className = "border rounded p-3 mb-2";
-
-                    const header = document.createElement("div");
-                    header.className =
-                        "d-flex justify-content-between align-items-center mb-2";
-
-                    const checkName = document.createElement("strong");
-                    checkName.textContent = check.name || "Unnamed Check";
-
-                    const status = (check.status || "UNKNOWN").toUpperCase();
-
-                    const statusBadge = document.createElement("span");
-                    statusBadge.className =
-                        status === "PASSED"
-                            ? "badge bg-success"
-                            : status === "FAILED"
-                                ? "badge bg-danger"
-                                : "badge bg-secondary";
-
-                    statusBadge.textContent = status;
-
-                    const details = document.createElement("p");
-                    details.className = "text-muted mb-0";
-                    details.textContent =
-                        check.details || "No details available.";
-
-                    header.appendChild(checkName);
-                    header.appendChild(statusBadge);
-
-                    checkCard.appendChild(header);
-                    checkCard.appendChild(details);
-
-                    checksContainer.appendChild(checkCard);
-                });
-            }
-        }
-
-        executionDetails.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
+    if (steps.length === 0) {
+        const emptyItem = document.createElement("li");
+        emptyItem.className = "text-muted";
+        emptyItem.textContent = "No approved test cases available.";
+        detailSteps.appendChild(emptyItem);
+    } else {
+        steps.forEach(step => {
+            const listItem = document.createElement("li");
+            listItem.className = "mb-2";
+            listItem.textContent = step;
+            detailSteps.appendChild(listItem);
         });
     }
+
+    // Load bug reports for screenshot and trace evidence.
+    try {
+        const response = await DevLensAPI.getAllBugReports();
+        bugReports = Array.isArray(response) ? response : [];
+    } catch (error) {
+        console.error("Unable to load bug evidence:", error);
+    }
+
+    // Display individual Playwright results.
+    const checksContainer = document.getElementById("detail-checks");
+
+    if (checksContainer) {
+        checksContainer.replaceChildren();
+
+        const checks = Array.isArray(execution.checks)
+            ? execution.checks
+            : [];
+
+        if (checks.length === 0) {
+            checksContainer.textContent = "No check results available.";
+        } else {
+            checks.forEach(check => {
+
+                const checkCard = document.createElement("div");
+                checkCard.className = "border rounded p-3 mb-3";
+
+                const header = document.createElement("div");
+                header.className =
+                    "d-flex justify-content-between align-items-center mb-2";
+
+                const checkName = document.createElement("strong");
+                checkName.textContent = check.name || "Unnamed Test";
+
+                const status = (check.status || "UNKNOWN").toUpperCase();
+
+                const statusBadge = document.createElement("span");
+                statusBadge.className =
+                    status === "PASSED"
+                        ? "badge bg-success"
+                        : status === "FAILED"
+                            ? "badge bg-danger"
+                            : "badge bg-secondary";
+
+                statusBadge.textContent = status;
+
+                header.appendChild(checkName);
+                header.appendChild(statusBadge);
+
+                const details = document.createElement("p");
+                details.className = "text-muted mb-2";
+                details.textContent = check.details || "No details available.";
+
+                checkCard.appendChild(header);
+                checkCard.appendChild(details);
+
+                // Match failed test with its bug report.
+                if (status === "FAILED") {
+
+                    const relatedBug = bugReports.find(bug =>
+                        bug.executionId === execution.executionId &&
+                        bug.failedTestName === check.name
+                    );
+
+                    if (relatedBug) {
+
+                        const bugInfo = document.createElement("div");
+                        bugInfo.className = "mt-3 border-top pt-3";
+
+                        const bugTitle = document.createElement("p");
+                        bugTitle.className = "mb-2";
+
+                        const bugStrong = document.createElement("strong");
+                        bugStrong.textContent = "Bug ID: ";
+
+                        bugTitle.appendChild(bugStrong);
+                        bugTitle.appendChild(
+                            document.createTextNode(relatedBug.bugId)
+                        );
+
+                        bugInfo.appendChild(bugTitle);
+
+                        // Screenshot evidence.
+                        if (relatedBug.screenshotPath) {
+
+                            const screenshotHeading =
+                                document.createElement("p");
+
+                            screenshotHeading.className = "fw-semibold mb-2";
+                            screenshotHeading.textContent = "Failure Screenshot";
+
+                            const screenshot = document.createElement("img");
+
+                            screenshot.src =
+                                DevLensAPI.getBugScreenshotUrl(relatedBug.bugId);
+
+                            screenshot.alt = "Failed test screenshot";
+                            screenshot.className =
+                                "img-fluid border rounded mb-3";
+
+                            screenshot.style.maxHeight = "350px";
+                            screenshot.style.cursor = "pointer";
+
+                            screenshot.addEventListener("click", () => {
+                                window.open(screenshot.src, "_blank");
+                            });
+
+                            screenshot.onerror = () => {
+                                screenshot.alt = "Screenshot unavailable";
+                            };
+
+                            bugInfo.appendChild(screenshotHeading);
+                            bugInfo.appendChild(screenshot);
+                        }
+
+                        // Trace ZIP evidence.
+                        if (relatedBug.tracePath) {
+
+                            const traceLink = document.createElement("a");
+
+                            traceLink.href =
+                                DevLensAPI.getBugTraceUrl(relatedBug.bugId);
+
+                            traceLink.className =
+                                "btn btn-sm btn-outline-primary";
+
+                            traceLink.textContent = "Download Playwright Trace";
+                            traceLink.target = "_blank";
+
+                            bugInfo.appendChild(traceLink);
+                        }
+
+                        checkCard.appendChild(bugInfo);
+
+                    } else {
+
+                        const noBug = document.createElement("p");
+                        noBug.className = "text-warning mb-0";
+                        noBug.textContent =
+                            "No matching bug report or evidence found.";
+
+                        checkCard.appendChild(noBug);
+                    }
+                }
+
+                checksContainer.appendChild(checkCard);
+            });
+        }
+    }
+
+    executionDetails.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
 
     // ==========================================
     // 14. UPDATE DASHBOARD COUNTS
